@@ -362,6 +362,42 @@ function modalHtml(app) {
       <button class="btn" data-action="close-modal">Close (Esc)</button></div></div>`;
 }
 
+// After every redraw, jump straight to what the player needs to tap next.
+// Re-rendering via innerHTML collapses the page height for a frame, which
+// clamps scrollY toward the top; on a phone (visible height < page height)
+// that left the player at the HUD, dragging back down to the hand each turn.
+// So: targeting -> enemies in view; player turn -> hand + End Turn in view;
+// reward/shop -> the cards; everything else -> top. Instant, not smooth,
+// so floating damage text (positioned from live rects) stays glued on.
+function scrollToAction(app) {
+  if (app.modal) return;
+  requestAnimationFrame(() => {
+    const maxY = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxY <= 2) return; // everything already fits, nothing to do
+    const hudH = document.getElementById('hud')?.offsetHeight || 0;
+    const topOf = (el) => el.getBoundingClientRect().top + window.scrollY;
+    const bottomOf = (el) => el.getBoundingClientRect().bottom + window.scrollY;
+    let y = 0;
+    if (app.screen === 'combat') {
+      const battlefield = document.querySelector('.battlefield');
+      const hand = document.querySelector('.hand');
+      const endBtn = document.querySelector('[data-action="end-turn"]');
+      if (app.selected != null && battlefield) {
+        y = topOf(battlefield) - hudH - 4;
+      } else if (hand) {
+        const needBottom = Math.max(bottomOf(hand), endBtn ? bottomOf(endBtn) : 0);
+        const bar = document.querySelector('.combat-bar');
+        // reveal hand + End Turn, but never scroll the combat bar off the top
+        y = Math.min(needBottom - window.innerHeight + 8, bar ? topOf(bar) - hudH - 4 : maxY);
+      }
+    } else if (app.screen === 'reward' || app.screen === 'shop') {
+      const row = document.querySelector('.card-row');
+      if (row) y = topOf(row) - hudH - 8;
+    }
+    window.scrollTo(0, Math.max(0, Math.min(y, maxY)));
+  });
+}
+
 export function render(app) {
   const screens = {
     cover: coverScreen, map: mapScreen, combat: combatScreen,
@@ -379,4 +415,5 @@ export function render(app) {
       scroller.scrollTop = scroller.scrollHeight - (floor + 2.2) * (920 / FLOORS);
     }
   }
+  scrollToAction(app);
 }

@@ -4,6 +4,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
+html { overflow-anchor: none; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
@@ -16,7 +17,7 @@ body {
   background-attachment: fixed;
 }
 #embers { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
-#app { position: relative; z-index: 2; min-height: 100vh; display: flex; flex-direction: column; }
+#app { position: relative; z-index: 2; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .45; }
@@ -39,7 +40,8 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .hud-btn:hover { background: #3a2650; }
 
 /* ---------- generic screens / buttons ---------- */
-.screen { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 18px 16px 26px; }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 18px 16px 26px; }
+.map-screen { overflow: hidden; }
 .center-screen { justify-content: center; text-align: center; gap: 14px; }
 .screen-title { font-size: clamp(30px, 5vw, 46px); font-weight: 900; letter-spacing: .02em; text-shadow: 0 3px 18px rgba(255, 120, 30, .45); }
 .screen-sub { font-size: 17px; color: #e8d9bd; max-width: 680px; }
@@ -178,7 +180,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   padding: 5px 12px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; font-size: 17px; }
 .pile b { font-size: 16px; } .pile small { font-size: 10.5px; color: #b9a37e; font-weight: 700; }
 .pile:hover { border-color: #ffb347; }
-.combat-msg { flex: 1; text-align: center; font-size: 16.5px; font-weight: 700; color: #ffe9c4; text-shadow: 0 2px 8px #000; }
+.combat-msg { flex: 1; text-align: center; font-size: 16.5px; font-weight: 700; color: #ffe9c4; text-shadow: 0 2px 8px #000; min-height: 24px; }
 .btn-end { font-size: 18px; padding: 13px 26px; background: linear-gradient(180deg, #3f6d4e, #24503a); border-color: #7fd08f; color: #eaffea; }
 .btn-end:hover { background: linear-gradient(180deg, #4c8460, #2c6046); }
 .btn-end.pulse { animation: pulse-ring 1.2s infinite; border-color: #ffe27a; }
@@ -269,25 +271,38 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 /* ---------- mobile ---------- */
 @media (max-width: 760px) {
-  .cover { flex-direction: column; text-align: center; gap: 8px; padding-top: 2vh; }
-  .cover-art { flex-basis: auto; width: min(240px, 62vw); }
+  .cover { flex-direction: column; text-align: center; gap: 4px; padding-top: 1vh; }
+  .cover-art { flex-basis: auto; width: min(168px, 46vw); }
+  .cover-title { font-size: 52px; }
+  .cover-actions { margin: 16px 0 12px; }
+  .cover-features { margin-top: 14px; }
   .cover-blurb { margin: 0 auto; } .cover-actions, .cover-seed, .cover-features { justify-content: center; }
-  .battlefield { min-height: 210px; padding: 4px 2px; gap: 4px; }
+  .battlefield { min-height: 172px; padding: 2px; gap: 4px; }
   .enemies { gap: 1vw; }
-  .player-art, .enemy .art { width: 62px; }
-  .enemy.boss .art { width: 96px; } .enemy.elite .art { width: 80px; }
-  .ash-pile { height: 62px; font-size: 28px; }
-  .hp-bar { width: 74px; } .enemy-name { font-size: 12px; }
-  .hud-relics { order: 9; flex-basis: 100%; } .relic { font-size: 15px; padding: 0 4px; }
-  .intent { font-size: 15px; padding: 2px 10px; }
-  .hand { min-height: 168px; overflow-x: auto; justify-content: flex-start; padding: 16px 10px 4px; }
-  .hand .card { width: 118px; height: 168px; margin-left: -14px; }
-  .card-name { font-size: 13px; min-height: 30px; } .card-art { height: 52px; } .card-art span { font-size: 32px; }
+  .player-art, .enemy .art { width: 56px; }
+  .enemy.boss .art { width: 88px; } .enemy.elite .art { width: 74px; }
+  .ash-pile { height: 56px; font-size: 26px; }
+  .hp-bar { width: 72px; height: 18px; } .enemy-name { font-size: 12px; }
+  .chips { min-height: 23px; } .chip { font-size: 12px; padding: 1px 7px; }
+  .hud-relics { order: 9; flex-basis: 100%; } .relic { font-size: 14px; padding: 0 4px; }
+  .intent { font-size: 14px; padding: 2px 9px; }
+  .combat-screen { padding: 4px 8px 6px; gap: 2px; }
+  .hand { min-height: 168px; overflow-x: auto; justify-content: flex-start; padding: 18px 10px 12px; }
+  .hand .card { width: 112px; height: 156px; margin-left: -14px; }
+  .hand-empty { padding-bottom: 56px; }
+  .card-name { font-size: 13px; min-height: 28px; } .card-art { height: 46px; } .card-art span { font-size: 30px; }
   .card-text { font-size: 11.5px; } .card-key { display: none; }
-  .combat-bar { flex-wrap: wrap; justify-content: center; }
-  .combat-msg { order: 5; flex-basis: 100%; font-size: 14.5px; }
+  .combat-bar { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 2px; }
+  .energy-orb { width: 52px; height: 52px; font-size: 23px; }
+  .pile { padding: 3px 9px; font-size: 15px; }
+  .btn-end { font-size: 16px; padding: 11px 20px; }
+  .combat-msg { order: 5; flex-basis: 100%; font-size: 14px; min-height: 41px; }
   .card-row .card { width: 140px; height: 200px; }
-  #hud { gap: 8px; font-size: 14px; } .hud-hp-bar { width: 74px; }
+  #hud { gap: 6px 8px; font-size: 13.5px; padding: 6px 10px; } .hud-hp-bar { width: 60px; }
+  .hud-btn { padding: 4px 9px; }
+  .map-scroll { max-height: calc(100dvh - 272px); min-height: 300px; }
+  .screen-head h2 { font-size: 26px; }
+  .map-legend { font-size: 13px; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .enemy .art, .player-art, .map-node.reachable, .btn-end.pulse { animation: none; }

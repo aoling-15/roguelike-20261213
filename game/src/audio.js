@@ -1,15 +1,18 @@
 // audio.js — all sound is synthesised with WebAudio (oscillators + filtered
 // noise): zero audio assets, zero copyright risk. M toggles mute; the
 // context only starts after the first user gesture, per browser rules.
+// Background music is sparse high chime chords + arpeggio (see
+// startAmbient) — sustained low tones read as an annoying hum/buzz on
+// phone speakers, so nothing here holds a constant tone at all.
 
 let ctx = null;
 let muted = false;
-let ambientNodes = null;
+let ambient = null;
 
 export function isMuted() { return muted; }
 export function toggleMute() {
   muted = !muted;
-  if (ambientNodes) ambientNodes.gain.gain.value = muted ? 0 : 0.035;
+  if (ambient) ambient.master.gain.value = muted ? 0 : 1;
   return muted;
 }
 
@@ -31,7 +34,7 @@ function tone(freq, dur, type = 'sine', vol = 0.15, slideTo = null, delay = 0) {
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
-  gain.gain.setValueAtTime(vol, t);
+  gain.gain.setValueAtTime(vol * 0.75, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   osc.connect(gain).connect(ctx.destination);
   osc.start(t); osc.stop(t + dur + 0.02);
@@ -46,7 +49,7 @@ function noise(dur, vol = 0.12, filterFreq = 1200, delay = 0) {
   for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
   const src = ctx.createBufferSource(); src.buffer = buffer;
   const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = filterFreq;
-  const gain = ctx.createGain(); gain.gain.value = vol;
+  const gain = ctx.createGain(); gain.gain.value = vol * 0.75;
   src.connect(filter).connect(gain).connect(ctx.destination);
   src.start(t);
 }
@@ -71,17 +74,77 @@ export function sfx(name) {
   }
 }
 
-// Low ember-drone ambience: two detuned sines through a slow LFO gain.
-export function startAmbient() {
-  if (ambientNodes || !ensureCtx()) return;
+// ---- background music: sparse ember chimes + soft arpeggio ----
+// Am9 → Fmaj7 → Cmaj7 → Em7, voiced high (nothing below 329Hz) as pure
+// sine notes that swell gently then decay away — no held plateau, no low
+// root, no triangle harmonics, so there is no sustained hum/buzz on phone
+// speakers. A quiet plucked note from the current chord drifts in every
+// ~1.6s. M silences it via the master gain.
+const CHORDS = [
+  [329.63, 392.00, 493.88, 523.25], // Am9  (E4 G4 B4 C5)
+  [349.23, 440.00, 523.25, 659.25], // Fmaj7 (F4 A4 C5 E5)
+  [392.00, 493.88, 523.25, 659.25], // Cmaj7 (G4 B4 C5 E5)
+  [329.63, 392.00, 493.88, 587.33], // Em7  (E4 G4 B4 D5)
+];
+const CHORD_SECS = 7;
+
+function padChord(freqs, t, master) {
+  freqs.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    // Staggered soft swell, then a long natural decay to silence —
+    // the note is never held at a constant level.
+    const start = t + i * 0.35;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.010, start + 1.8);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + CHORD_SECS);
+    osc.connect(gain).connect(master);
+    osc.start(start);
+    osc.stop(start + CHORD_SECS + 0.1);
+  });
+}
+
+function pluck(freq, master) {
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  gain.gain.value = muted ? 0 : 0.035;
-  const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 110;
-  const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = 164.8;
-  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-  const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.015;
-  lfo.connect(lfoGain).connect(gain.gain);
-  o1.connect(gain); o2.connect(gain); gain.connect(ctx.destination);
-  o1.start(); o2.start(); lfo.start();
-  ambientNodes = { gain };
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.028, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+  osc.connect(gain).connect(master);
+  osc.start(t);
+  osc.stop(t + 1.7);
+}
+
+export function startAmbient() {
+  if (ambient || !ensureCtx()) return;
+  const master = ctx.createGain();
+  master.gain.value = muted ? 0 : 1;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 1400;
+  // Highpass strips any residual low-frequency hum from the music bus.
+  const highpass = ctx.createBiquadFilter();
+  highpass.type = 'highpass';
+  highpass.frequency.value = 280;
+  master.connect(highpass).connect(filter).connect(ctx.destination);
+  ambient = { master, chordIdx: 0, nextChordAt: ctx.currentTime + 0.1 };
+  const schedule = () => {
+    while (ambient.nextChordAt < ctx.currentTime + 1.5) {
+      padChord(CHORDS[ambient.chordIdx % CHORDS.length], ambient.nextChordAt, master);
+      ambient.chordIdx++;
+      ambient.nextChordAt += CHORD_SECS - 2; // overlap for crossfade
+    }
+  };
+  schedule();
+  ambient.chordTimer = setInterval(schedule, 1000);
+  ambient.arpTimer = setInterval(() => {
+    if (muted || Math.random() < 0.35) return;
+    const chord = CHORDS[(ambient.chordIdx - 1 + CHORDS.length) % CHORDS.length];
+    const note = chord[Math.floor(Math.random() * chord.length)] * 2;
+    pluck(note, master);
+  }, 1600);
 }
